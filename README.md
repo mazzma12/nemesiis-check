@@ -81,10 +81,10 @@ python3 hunt_iis_logs.py frontdoor.jsonl --json-field properties.requestUri --js
 | Severity | Based on |
 |---|---|
 | HIGH | Microsoft's Azure WAF rules for this CVE (8 December and v5.0), Corelight's code-injection signatures, ET Open 2072931–2072932, the CERT-FR log regex |
-| MEDIUM | Corelight's suspicious-path signatures, ET Open 2072933–2072934 (cookieless path traversal); Azure matches that need `+` read as a space |
+| MEDIUM | Corelight's suspicious-path signatures, ET Open 2072933–2072934 and 2072956–2072957 (cookieless path traversal, CVE-2026-105519), 2072954–2072955 (cookieless Unicode punctuation); Azure matches that need `+` read as a space |
 | LOW | Single weak indicators: unusual dot segments, Unicode quotes, `WinSxS`, VB keywords, backslash traversal, cookieless tokens (ET Open 2072935–2072936) |
 
-Each finding lists its `cves`. Probes for the `web.config` short name (ET Open 2072941) are reported as MEDIUM `IIS2Bleed:` findings for [CVE-2026-145705](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-145705), an HTTP.sys flaw that can leak `web.config` and is fixed by the December Windows update. Its HTTP/2 Range probes (2072942–2072943) are not logged by IIS.
+Each finding lists its `cves`. The ET path-traversal rules are labelled CVE-2026-105519, as ET Open does since 14 December. Probes for the `web.config` short name (ET Open 2072941) are reported as MEDIUM `IIS2Bleed:` findings for [CVE-2026-145705](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-145705), an HTTP.sys flaw that can leak `web.config` and is fixed by the December Windows update. Its HTTP/2 Range probes (2072942–2072943) are not logged by IIS.
 
 Reads plain, `.gz`, `.bz2` and `.zip` logs, mid-file `#Fields` changes and central W3C logs. Exit code 1 on any HIGH, 3 if coverage was incomplete. On the host, also look for `w3wp.exe` spawning `vbc.exe` or shells, and new files under `Temporary ASP.NET Files`.
 
@@ -108,7 +108,7 @@ From the [MSRC update guide](https://msrc.microsoft.com/update-guide/vulnerabili
 | 11 26H1 | 4.8.1 / 3.5 | KB5137297 / KB5138063 | 4.8.9366.0 / 2.0.50727.9192 |
 | Server 2012, 2012 R2, 11 23H2 | – | none listed | – |
 
-MSRC lists no workaround. Exchange Server needs this update too ([Exchange Team](https://techcommunity.microsoft.com/blog/exchange/released-december-2026-exchange-server-security-updates/4579442)). Interim WAF rules: [Azure WAF](https://techcommunity.microsoft.com/blog/azurenetworksecurityblog/addressing-cve-2026-142748-upgrade-guidance-and-azure-waf-mitigations/4580359), [Akamai](https://www.akamai.com/blog/security-research/cve-2026-142748-unauthenticated-rce-nemesiis) rule 3000993, [Cloudflare](https://developers.cloudflare.com/changelog/post/2026-12-09-emergency-waf-release/) managed rules, [ET Open](https://rules.emergingthreats.net/open/suricata-7.0.3/emerging-all.rules) 2072931–2072938.
+MSRC lists no workaround. Exchange Server needs this update too ([Exchange Team](https://techcommunity.microsoft.com/blog/exchange/released-december-2026-exchange-server-security-updates/4579442)). Interim WAF rules: [Azure WAF](https://techcommunity.microsoft.com/blog/azurenetworksecurityblog/addressing-cve-2026-142748-upgrade-guidance-and-azure-waf-mitigations/4580359), [Akamai](https://www.akamai.com/blog/security-research/cve-2026-142748-unauthenticated-rce-nemesiis) rule 3000993, [Cloudflare](https://developers.cloudflare.com/changelog/post/2026-12-09-emergency-waf-release/) managed rules, [ET Open](https://rules.emergingthreats.net/open/suricata-7.0.3/emerging-all.rules) 2072931–2072938 and 2072954–2072957.
 
 This update does not fix CVE-2026-105519 (IIS, out-of-band update of 10 December 2026) or CVE-2026-145705 (HTTP.sys, December Windows update); patch both separately and reboot. Replace ASP.NET machine keys if compromise is possible: patching does not revoke keys an attacker already read ([Microsoft](https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/)).
 

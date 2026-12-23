@@ -185,6 +185,10 @@ class NewSources(unittest.TestCase):
             b"/(S(a))/x?%u2013/%2e%2e/%2e%2e/": ("HIGH", "ET:sid2072931-cookieless-genpunct-traversal"),
             b"/(S(a))/./../x": ("MEDIUM", "ET:sid2072933-cookieless-traversal"),
             b"/(X(x%c0%ae%c0%ae%c0%af..\\y": ("MEDIUM", "ET:sid2072933-cookieless-traversal"),
+            b"/app/(X(a))/../../x%E2%80%93": ("HIGH", "ET:sid2072931-cookieless-genpunct-traversal"),
+            b"/(S(a))/x%u2013y": ("MEDIUM", "ET:sid2072954-cookieless-genpunct"),
+            b"/(F(a))/../x": ("MEDIUM", "ET:sid2072956-cookieless-traversal"),
+            b"/app/(A(a))/%c0%ae.%c0%afx": ("MEDIUM", "ET:sid2072956-cookieless-traversal"),
             b"/(X(abc))/default.aspx": ("LOW", "ET:sid2072935-cookieless-token"),
             b"/WEB~1.CON": ("MEDIUM", "IIS2Bleed:sid2072941-web-config-shortname"),
             b"/app/web%7E1.*": ("MEDIUM", "IIS2Bleed:sid2072941-web-config-shortname"),
@@ -195,7 +199,7 @@ class NewSources(unittest.TestCase):
 
     def test_benign_shapes_are_silent(self):
         for uri in (b"/x%E2%80%A8y%E2%80%9Cz", b"/x%E2%80%9Cbook%E2%80%9D.pdf", b"/(S(abcdefghij0123456789abcd))/default.aspx",
-                    b"/(X(1))/", b"/(F(a))/../../x", b"/app/(X(a))/../../x%E2%80%93", b"/(S(a1))/x/.y/z", b"/(s(a))/../../",
+                    b"/(X(1))/", b"/(F(a))/./x", b"/app/(X(a))/../x", b"/(S(a1))/x/.y/z", b"/(s(a))/../../",
                     b"/WebResource.axd?d=pynGkmcFUV13He1Qd6_TZA2&t=638000000000000000", b"/web~1/index.html",
                     b"/~user/web.config"):
             with self.subTest(uri):
@@ -214,6 +218,8 @@ class NewSources(unittest.TestCase):
             rc, found, _ = run(p)
         self.assertEqual(rc, 0)
         self.assertEqual([(f["severity"], f["cves"]) for f in found], [("MEDIUM", ["CVE-2026-145705"])])
+        r = dict(rec(b"/(F(a))/../x"), file="f", line=1)
+        self.assertEqual(h.finding(r, *h.detect(r))["cves"], ["CVE-2026-105519"])
         r = dict(rec(b"/x%E2%80%9Cabc%E2%80%A8/WEB~1.CON"), file="f", line=1)
         self.assertEqual(h.finding(r, *h.detect(r))["cves"], ["CVE-2026-142748", "CVE-2026-145705"])
 
