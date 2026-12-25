@@ -6,7 +6,7 @@ HIGH   Azure WAF custom rule CVE2026142748, regexes verbatim: 8 Dec Azure:FrontD
        Corelight Code_Injection_Path, sid 7709907/7709908 equivalents; ET Open sid 2072931/2072932; CERT-FR
        CERTFR-2026-ALE-020 log regex.
 MEDIUM Corelight Suspicious_Path (noncanonical dot dir + Unicode quote), sid 7709904/7709905/7709906; ET Open
-       sid 2072933/2072934; Azure:plus-as-space (an Azure rule matches only if '+' in a raw URI is read as a space).
+       sid 2072933/2072934/2072956/2072957 (CVE-2026-105519) and 2072954/2072955; Azure:plus-as-space (an Azure rule matches only if '+' in a raw URI is read as a space).
 LOW    single weak indicators: noncanonical dot dir, Unicode quote in path, WinSxS segment,
        VB keyword, backslash traversal, ET Open sid 2072935/2072936 cookieless token.
 IIS2Bleed (CVE-2026-145705, MEDIUM, own rule prefix and "cves" value): ET Open sid 2072941 web.config short name.
@@ -142,12 +142,16 @@ VB_END = re.compile(rb"\bend\s+sub", re.I)
 WINSXS = re.compile(rb"[/\\]winsxs(?:[/\\]|$)", re.I)
 BSLASH = re.compile(rb"\.\.\?\\\.\.|^\\\.\.")
 CF_QUOTE, CF_LS = re.compile(rb"\xe2\x80[\x9c\x9d]|\xef\xbc\x82"), re.compile(rb"\xe2\x80[\xa8\xa9]")
-COOKIELESS = (b"/(X(", b"/(S(")
+COOKIELESS = re.compile(rb"/\([XS]\(")
+COOKIELESS_AF = re.compile(rb"/\([AF]\(")
 ET_TOKEN = re.compile(rb"/\([XS]\([a-zA-Z]+\)\)/")
 ET_TRAVERSAL = re.compile(rb"(?<!\.)(?<!\xc0\xae)(?:(?:\.|\xc0\xae)+(?:[/\\]|\xc0\xaf)+){2,}")
 ET_GENPUNCT = re.compile(rb"\xe2\x80|%u20[0-9a-f]{2}", re.I)
 SHORTNAME = re.compile(rb"/web~1\.(?:\*|con)", re.I)
-CVES = {"IIS2Bleed": "CVE-2026-145705"}
+ET_PARENT = re.compile(rb"(?:\.|\xc0\xae){2}(?:[/\\]|\xc0\xaf)")
+CVES = {"IIS2Bleed:sid2072941-web-config-shortname": "CVE-2026-145705",
+        "ET:sid2072933-cookieless-traversal": "CVE-2026-105519",
+        "ET:sid2072956-cookieless-traversal": "CVE-2026-105519"}
 AUTHORITY = re.compile(rb"^[a-zA-Z][a-zA-Z0-9+.-]*://[^/?]*")
 PREFILTER = re.compile(rb'[%"\\~\x80-\xff]|\.\.|/\(|(?i:shared|#end|winsxs)')  # every rule needs one of these
 CTRL = re.compile(r"[\x00-\x1f\x7f]")
@@ -248,13 +252,18 @@ def detect(rec):
             hits.add(("LOW", "winsxs-segment"))
             if b"/(" in zp and GENPUNCT.search(zp) and b"/..." in zp and b"\\.." in zp:
                 hits.add(("HIGH", "Corelight:sid7709908-full-chain"))
-        if zp.startswith(COOKIELESS):
-            zu = pct_decode(u, 4, pct_u=True)  # ET matches the raw URI including the query
-            if ET_TRAVERSAL.search(zu):
-                hits.add(("HIGH", "ET:sid2072931-cookieless-genpunct-traversal") if ET_GENPUNCT.search(u)
+        zu = pct_decode(u, 4, pct_u=True)  # ET matches the raw URI including the query
+        if COOKIELESS.search(zp):
+            traversal, punct = ET_TRAVERSAL.search(zu), ET_GENPUNCT.search(u)
+            if traversal:
+                hits.add(("HIGH", "ET:sid2072931-cookieless-genpunct-traversal") if punct
                          else ("MEDIUM", "ET:sid2072933-cookieless-traversal"))
+            elif punct:
+                hits.add(("MEDIUM", "ET:sid2072954-cookieless-genpunct"))
             if ET_TOKEN.match(zp):
                 hits.add(("LOW", "ET:sid2072935-cookieless-token"))
+        if COOKIELESS_AF.search(zp) and ET_PARENT.search(zu):
+            hits.add(("MEDIUM", "ET:sid2072956-cookieless-traversal"))
         if SHORTNAME.search(zp):
             hits.add(("MEDIUM", "IIS2Bleed:sid2072941-web-config-shortname"))
     # IIS canonicalises '/(x)/a/..?\..' to stem '/(x)/' + query '\..', so test the query start too
@@ -368,7 +377,7 @@ def finding(rec, hits, uris):
     sev = max((h[0] for h in hits), key=RANK.get)
     logged = (rec["stem"] + (b"?" + rec["query"] if rec["query"] != b"-" else b"")) if rec["kind"] == "w3c" else rec["uri"]
     return {"severity": sev, "rules": sorted(h[1] for h in hits), "source": rec["kind"],
-            "cves": sorted({CVES.get(h[1].split(":")[0], "CVE-2026-142748") for h in hits}),
+            "cves": sorted({CVES.get(h[1], "CVE-2026-142748") for h in hits}),
             "reached_iis": {"w3c": True, "httperr": False}.get(rec["kind"]),
             "ts": f"{g('date')}T{g('time')}Z" if g("date") else None, "client": g("c-ip"),
             "x_forwarded_for": g("cs(x-forwarded-for)"), "site": g("s-sitename"), "host": g("cs-host"),
